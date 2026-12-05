@@ -7,6 +7,7 @@ export function SiteFooter() {
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-8 text-sm text-mocha sm:flex-row">
         <Logo />
         <nav className="flex gap-5">
+          <Link href="/explorar" className="hover:text-espresso">Explorar</Link>
           <Link href="/como-criar-link" className="hover:text-espresso">Guia de links</Link>
           <Link href="/cadastro" className="hover:text-espresso">Criar página</Link>
           <Link href="/entrar" className="hover:text-espresso">Entrar</Link>

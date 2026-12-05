@@ -46,3 +46,15 @@ export async function hasImageSignature(filePath: string) {
 export function publicFileUrl(filename: string) {
   return `${env.publicUrl}/uploads/${path.basename(filename)}`;
 }
+
+/**
+ * Apaga um arquivo local de upload (avatar antigo, órfão). Só atua em URLs
+ * locais `/uploads/...`; URLs externas são ignoradas. `basename` impede
+ * path traversal — nunca apaga fora do diretório de uploads.
+ */
+export async function deleteLocalUpload(url: string | null | undefined) {
+  if (!url || !url.startsWith("/uploads/")) return;
+  const file = path.resolve(env.uploadDir, path.basename(url));
+  if (!file.startsWith(path.resolve(env.uploadDir))) return;
+  await fs.promises.rm(file, { force: true });
+}

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { FieldErrors, SignupForm } from "@/models/entities";
-import { formToPreview, newLinkDraft, slugify, toPayload } from "@/models/payment";
+import { formToPreview, newLinkDraft, slugify, toPayload, validatePix } from "@/models/payment";
 import { authService } from "@/models/services/authService";
 import { ApiError } from "@/models/services/httpClient";
 import { useProfileFormState, validatePayments, validateProfileBasics } from "./useProfileFormState";
@@ -29,6 +29,19 @@ const initialForm: SignupForm = {
   slug: "",
   socials: {},
   paymentLinks: [newLinkDraft(500)],
+  pixKey: "",
+  pixKeyType: "",
+  pixName: "",
+  pixCity: "",
+  showSupports: true,
+  weeklySummary: false,
+  theme: "uva",
+  coverUrl: null,
+  layout: "card",
+  coffeeOfDayCents: null,
+  pixVerified: false,
+  category: null,
+  discoverable: true,
   email: "",
   password: "",
   heardFrom: "",
@@ -63,7 +76,7 @@ export function useSignupViewModel() {
   }
 
   const validators = [validateAccount, validateProfileBasics, (f: SignupForm) => {
-    const errors = validatePayments(f);
+    const errors = { ...validatePayments(f), ...validatePix(f) };
     if (slugCheck.status === "unavailable") errors.slug = slugCheck.message ?? "Endereço indisponível";
     if (!f.acceptedTerms) errors.acceptedTerms = "Você precisa aceitar os termos";
     return errors;

@@ -11,6 +11,9 @@ export function SiteHeader() {
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
         <Logo />
         <nav className="flex items-center gap-1 sm:gap-2">
+          <Button href="/explorar" variant="ghost" size="sm" className="hidden sm:inline-flex">
+            Explorar
+          </Button>
           <Button href="/como-criar-link" variant="ghost" size="sm" className="hidden sm:inline-flex">
             Como criar meu link
           </Button>

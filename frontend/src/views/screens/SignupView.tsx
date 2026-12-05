@@ -12,6 +12,7 @@ import { TextAreaField, TextField } from "../components/Field";
 import { Logo } from "../components/Logo";
 import { PaymentLinksEditor } from "../components/PaymentLinksEditor";
 import { PhoneFrame } from "../components/PhoneFrame";
+import { PixFields } from "../components/PixFields";
 import { SlugField } from "../components/SlugField";
 import { SocialLinksEditor } from "../components/SocialLinksEditor";
 import { motion } from "../components/motion";
@@ -113,6 +114,20 @@ export function SignupView() {
                   </div>
                   <SlugField value={form.slug} onChange={vm.setSlug} status={vm.slugCheck.status} message={vm.slugCheck.message} error={errors.slug} />
                   <PaymentLinksEditor links={form.paymentLinks} errors={errors} onUpdate={vm.updateLink} onAdd={vm.addLink} onRemove={vm.removeLink} />
+                  <div className="rounded-2xl bg-white p-4 ring-1 ring-black/10 sm:p-5">
+                    <h2 className="text-[15px] font-bold">Sua chave Pix <span className="font-normal text-mocha/70">(opcional)</span></h2>
+                    <p className="mt-1 text-sm text-mocha">
+                      Com ela, sua página ganha um QR Code e o apoiador paga em 10 segundos — direto na sua conta, sem taxa.
+                      Dá para adicionar depois, no painel.
+                    </p>
+                    <div className="mt-4">
+                      <PixFields
+                        values={{ pixKey: form.pixKey, pixKeyType: form.pixKeyType, pixName: form.pixName, pixCity: form.pixCity }}
+                        errors={errors}
+                        onChange={(field, value) => vm.setField(field, value)}
+                      />
+                    </div>
+                  </div>
                   <TextField id="heardFrom" label="Como conheceu o Pague meu Cafezinho?" optional value={form.heardFrom} maxLength={200} onChange={(e) => vm.setField("heardFrom", e.target.value)} />
                   <label className={`flex cursor-pointer items-start gap-3 rounded-2xl bg-white p-4 text-sm ring-1 ${errors.acceptedTerms ? "ring-red-300" : "ring-black/10"}`}>
                     <input type="checkbox" checked={form.acceptedTerms} onChange={(e) => vm.setField("acceptedTerms", e.target.checked)} className="mt-0.5 size-4 accent-brand-500" />

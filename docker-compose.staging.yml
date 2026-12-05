@@ -1,0 +1,22 @@
+# Sobreposições de staging sobre o docker-compose.yml base.
+#
+# Uso:
+#   JWT_SECRET="$(openssl rand -hex 32)" POSTGRES_PASSWORD="..." \
+#     docker compose -f docker-compose.yml -f docker-compose.staging.yml up --build -d
+#
+# Diferenças para o compose base: NODE_ENV=production, JWT_SECRET obrigatório
+# (falha se não definido), sem expor a porta do Postgres, restart automático.
+
+services:
+  db:
+    ports: []
+    restart: unless-stopped
+
+  api:
+    environment:
+      NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET é obrigatório em staging/produção}
+    restart: unless-stopped
+
+  web:
+    restart: unless-stopped

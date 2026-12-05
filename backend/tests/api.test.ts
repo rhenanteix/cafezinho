@@ -71,7 +71,7 @@ describe("Cafezinho API", () => {
     expect(click.body.url).toBe(creator.paymentLinks[0].url);
 
     const me = await request(app).get("/api/me").set("Authorization", `Bearer ${token}`);
-    expect(me.body.stats).toEqual({ views: 1, clicks: 1 });
+    expect(me.body.stats).toEqual({ views: 1, clicks: 1, supports: { confirmedCount: 0, confirmedAmountCents: 0, pendingCount: 0, confirmedPspCount: 0, confirmedPspAmountCents: 0 } });
   });
 
   it("updates the profile keeping click counts", async () => {
@@ -90,12 +90,24 @@ describe("Cafezinho API", () => {
     expect(res.status).toBe(401);
   });
 
-  it("uploads an avatar image", async () => {
+  it("requires auth for uploads", async () => {
     const png = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
       "base64",
     );
     const res = await request(app).post("/api/uploads").attach("file", png, { filename: "a.png", contentType: "image/png" });
+    expect(res.status).toBe(401);
+  });
+
+  it("uploads an avatar image", async () => {
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    const res = await request(app)
+      .post("/api/uploads")
+      .set("Authorization", `Bearer ${token}`)
+      .attach("file", png, { filename: "a.png", contentType: "image/png" });
     expect(res.status).toBe(201);
     expect(res.body.url).toMatch(/\/uploads\/.+\.png$/);
   });
@@ -103,6 +115,7 @@ describe("Cafezinho API", () => {
   it("rejects uploads whose content is not an image", async () => {
     const res = await request(app)
       .post("/api/uploads")
+      .set("Authorization", `Bearer ${token}`)
       .attach("file", Buffer.from("<html><script>alert(1)</script></html>"), { filename: "a.png", contentType: "image/png" });
     expect(res.status).toBe(415);
   });
