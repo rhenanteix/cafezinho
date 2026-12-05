@@ -3,6 +3,8 @@ import { env } from "../config/env";
 
 export interface TokenPayload {
   sub: string;
+  /** Issued-at em segundos (padrão JWT). Usado para invalidar tokens emitidos antes de uma troca de senha. */
+  iat: number;
 }
 
 export function signToken(userId: string): string {

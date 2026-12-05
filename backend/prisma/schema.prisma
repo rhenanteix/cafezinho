@@ -8,28 +8,88 @@ datasource db {
 }
 
 model User {
-  id           String        @id @default(cuid())
-  name         String
-  email        String        @unique
-  passwordHash String
-  slug         String        @unique
-  area         String
-  bio          String
-  avatarUrl    String?
-  heardFrom    String?
-  instagram    String?
-  youtube      String?
-  tiktok       String?
-  linkedin     String?
-  x            String?
-  facebook     String?
-  discord      String?
-  spotify      String?
-  website      String?
-  views        Int           @default(0)
-  paymentLinks PaymentLink[]
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id                 String              @id @default(cuid())
+  name               String
+  email              String              @unique
+  passwordHash       String
+  slug               String              @unique
+  area               String
+  bio                String
+  avatarUrl          String?
+  heardFrom          String?
+  instagram          String?
+  youtube            String?
+  tiktok             String?
+  linkedin           String?
+  x                  String?
+  facebook           String?
+  discord            String?
+  spotify            String?
+  website            String?
+  // Fase 1 — Pix direto (o dinheiro vai direto para a conta do criador;
+  // a plataforma nunca processa pagamento). Chave pública por natureza:
+  // ela vai no QR Code da página pública.
+  pixKey             String?
+  pixKeyType         String? // "cpf" | "cnpj" | "email" | "phone" | "random"
+  pixName            String?
+  pixCity            String?
+  // Feed público de apoios ("últimos cafés"): o criador pode desligar.
+  showSupports       Boolean            @default(true)
+  // Personalização da página (Fase 3 — P1-6): tema de cor ("uva" é o
+  // padrão, igual ao visual atual), capa/banner, layout ("card" central
+  // ou "list" de links) e "café do dia" (valor sugerido em destaque).
+  theme              String             @default("uva")
+  coverUrl           String?
+  layout             String             @default("card")
+  coffeeOfDayCents   Int?
+  // Selo "verificado" (Fase 3 — P1-6): true quando o criador confirma
+  // manualmente que testou o Pix, ou automaticamente ao primeiro apoio
+  // confirmado (ver SupportController.decide). Não é verificação de
+  // identidade — só diz que o Pix do criador já recebeu de verdade.
+  pixVerified        Boolean            @default(false)
+  // Plano da plataforma (Fase 2 — o gate de metas é aqui; a cobrança do
+  // Pro é da Fase 5): "free" | "pro". Free = 1 meta ativa.
+  plan               String             @default("free")
+  // Assinatura Pro (Fase 5): quando virou Pro (null no Free). A cobrança
+  // do Pro é mock por enquanto — sem cobrança real (ver docs/PSP.md).
+  proSince           DateTime?
+  // Modo de recebimento (Fase 5 — P1-3): "direct" (Pix direto, padrão,
+  // gratuito) ou "mock" (PSP simulado, opt-in). Nunca há PSP real sem
+  // chaves — o modo mock é só uma simulação claramente marcada.
+  pspMode            String             @default("direct")
+  // Resumo semanal por e-mail (opt-in, Fase 2 — P0-5).
+  weeklySummary      Boolean            @default(false)
+  // Agradecimento automático (Fase 6 — P2-2): quando ligado, todo apoio
+  // confirmado recebe na hora um agradecimento com esta mensagem
+  // (placeholders {nome} e {valor}); desligado por padrão.
+  autoThankEnabled   Boolean            @default(false)
+  autoThankMessage   String?
+  // Descoberta (Fase 4 — P1-5): categoria do criador no /explorar e se
+  // ele quer aparecer na vitrine. Só criadores com perfil completo +
+  // Pix configurado entram no /explorar (ver services/explore.ts).
+  category           String?
+  discoverable       Boolean            @default(true)
+  widgetConfig       WidgetConfig?
+  subscriptionTiers  SubscriptionTier[]
+  subscriptions      Subscription[]
+  pspCharges         PspCharge[]
+  goals              Goal[]
+  supports           Support[]
+  events             Event[]
+  campaigns          Campaign[]
+  exclusiveContents  ExclusiveContent[]
+  creatorWebhooks    CreatorWebhook[]
+  ownedGroups        Group[]            @relation("GroupOwner")
+  groupMemberships   GroupMember[]
+  paymentLinks       PaymentLink[]
+  emailVerifiedAt    DateTime?
+  passwordChangedAt  DateTime?
+  termsVersion       String?
+  deletedAt          DateTime?
+  refreshTokens      RefreshToken[]
+  verificationTokens VerificationToken[]
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
 }
 
 model PaymentLink {
@@ -38,10 +98,357 @@ model PaymentLink {
   label       String
   amountCents Int?
   position    Int
-  clicks      Int      @default(0)
   userId      String
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  supports    Support[]
+  events      Event[]
   createdAt   DateTime @default(now())
 
   @@index([userId])
+}
+
+/// Apoiador: nunca precisa de conta. Nome/e-mail opcionais; criado a
+/// partir de um apoio e reutilizado quando o mesmo nome+e-mail apoia de novo.
+model Supporter {
+  id            String         @id @default(cuid())
+  name          String?
+  email         String?
+  supports      Support[]
+  subscriptions Subscription[]
+  createdAt     DateTime       @default(now())
+
+  @@index([name, email])
+}
+
+/// Apoio: valor em centavos, mensagem opcional, status manual.
+/// pending = apoiador disse que pagou, aguardando confirmação do criador;
+/// confirmed = criador confirmou o recebimento; failed = rejeitado.
+/// Só apoios confirmed entram em qualquer soma de "receita".
+model Support {
+  id             String     @id @default(cuid())
+  creatorId      String
+  creator        User       @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  supporterId    String?
+  supporter      Supporter? @relation(fields: [supporterId], references: [id], onDelete: SetNull)
+  amountCents    Int
+  message        String?
+  status         String     @default("pending") // "pending" | "confirmed" | "failed"
+  source         String     @default("pix_direct")
+  paymentLinkId  String?
+  paymentLink    PaymentLink? @relation(fields: [paymentLinkId], references: [id], onDelete: SetNull)
+  goalId         String? // Fase 2 (metas): o apoio pode contar para uma meta
+  goal           Goal?     @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  // Recorrência (Fase 5 — P1-2): o apoio mensal de uma assinatura.
+  // Apoios avulsos têm subscriptionId null.
+  subscriptionId String?
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  // Campanha (Fase 6 — P2-4): o apoio pode contar para uma campanha
+  // com prazo. Apoios sem campanha têm campaignId null.
+  campaignId     String?
+  campaign       Campaign?     @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  showPublic     Boolean    @default(true)
+  // Agradecimento do criador (Fase 2 — P0-4): 1 clique no painel.
+  thankedAt      DateTime?
+  thankMessage   String?
+  idempotencyKey String?    @unique
+  events         Event[]
+  charges        PspCharge[]
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@index([creatorId, status, createdAt])
+  @@index([creatorId, createdAt])
+  @@index([campaignId])
+}
+
+/// Meta do criador (Fase 2 — P0-3): objetivo com valor-alvo e prazo
+/// opcional. O progresso é a soma dos apoios CONFIRMADOS vinculados
+/// (goalId); nada soma enquanto o apoio está pendente. Quando o progresso
+/// atinge o alvo, a meta é marcada como concluída automaticamente.
+/// Free = 1 meta ativa; Pro = ilimitadas (cobrança do Pro é da Fase 5).
+model Goal {
+  id          String    @id @default(cuid())
+  creatorId   String
+  creator     User      @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  title       String
+  targetCents Int
+  deadline    DateTime?
+  imageUrl    String?
+  status      String    @default("active") // "active" | "completed" | "archived"
+  supports    Support[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([creatorId, status, createdAt])
+}
+
+/// Série temporal de eventos (Fase 1 — P1-4 adiantado no mínimo necessário):
+/// visita, clique em link/botão e apoio. Substitui os contadores soltos
+/// User.views / PaymentLink.clicks (migrados com backfill); as estatísticas
+/// passam a ser agregações sobre esta tabela.
+model Event {
+  id            String       @id @default(cuid())
+  type          String // "view" | "click" | "support_created" | "support_confirmed"
+  creatorId     String
+  creator       User         @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  paymentLinkId String?
+  paymentLink   PaymentLink? @relation(fields: [paymentLinkId], references: [id], onDelete: SetNull)
+  supportId     String?
+  support       Support?     @relation(fields: [supportId], references: [id], onDelete: SetNull)
+  // Origem (Fase 3 — P1-4): UTM da visita/clique/apoio + Referer.
+  // Guardados só no evento; nada aqui identifica o visitante.
+  utmSource     String?
+  utmMedium     String?
+  utmCampaign   String?
+  referrer      String?
+  createdAt     DateTime     @default(now())
+
+  @@index([creatorId, type, createdAt])
+  @@index([creatorId, createdAt])
+}
+
+/// Campanha com prazo e meta coletiva (Fase 6 — P2-4): "semana do café",
+/// vaquinha com data de fim. O progresso é a soma dos apoios CONFIRMADOS
+/// com campaignId = campanha (como Goal); o resultado (atingida ou não)
+/// é derivado do prazo + progresso — nunca um contador guardado.
+/// A campanha não tem limite de plano: é uma meta com prazo.
+model Campaign {
+  id          String    @id @default(cuid())
+  creatorId   String
+  creator     User      @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  targetCents Int
+  endsAt      DateTime
+  imageUrl    String?
+  supports    Support[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([creatorId, createdAt])
+}
+
+/// Conteúdo exclusivo para apoiadores (Fase 6 — P2-3, recurso Pro):
+/// título, descrição e link liberados após apoio confirmado. A entrega
+/// é por token de acesso (sem login do apoiador): o link
+/// /conteudo/<token> só funciona enquanto o token não expirou e ainda
+/// tem usos restantes. Cada acesso válido conta 1 uso.
+model ExclusiveContent {
+  id             String    @id @default(cuid())
+  creatorId      String
+  creator        User      @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?
+  linkUrl        String
+  accessToken    String    @unique
+  tokenExpiresAt DateTime?
+  maxUses        Int?
+  usesCount      Int       @default(0)
+  // Apoio que liberou este conteúdo (null = conteúdo avulso, sem apoio
+  // vinculado — o criador escolhe a quem enviar o link).
+  supportId      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([creatorId, createdAt])
+}
+
+/// Webhook do criador (Fase 6 — P2-5): URL + eventos que disparam um
+/// POST JSON assinado com HMAC-SHA256 (cabeçalho x-cafezinho-signature).
+/// "events" é JSON (array de strings) porque o SQLite não tem array
+/// nativo. O segredo é gerado no servidor e mostrado uma única vez, na
+/// criação — nunca listado depois. lastStatus/lastDeliveredAt guardam
+/// a última tentativa de entrega (só o código HTTP, nunca o corpo).
+model CreatorWebhook {
+  id              String    @id @default(cuid())
+  creatorId       String
+  creator         User      @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  url             String
+  events          String    @default("[]")
+  secret          String
+  active          Boolean   @default(true)
+  lastStatus      Int?
+  lastDeliveredAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([creatorId, createdAt])
+}
+
+/// Grupo / coletivo (Fase 6 — P2-7): página de grupo com membros
+/// (criadores existentes, convidados por slug) e metas agregadas.
+/// O dono é um criador; membros entram por convite + aceite.
+model Group {
+  id          String        @id @default(cuid())
+  name        String
+  slug        String        @unique
+  description String?
+  ownerId     String
+  owner       User          @relation("GroupOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members     GroupMember[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([ownerId])
+}
+
+/// Membro de um grupo (Fase 6 — P2-7): status "invited" até o criador
+/// convidado aceitar; "active" depois do aceite. O convite é por slug
+/// do criador — nada de e-mail nem de conta nova.
+model GroupMember {
+  id        String    @id @default(cuid())
+  groupId   String
+  group     Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    String    @default("invited") // "invited" | "active"
+  invitedAt DateTime  @default(now())
+  joinedAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([groupId, userId])
+  @@index([groupId])
+  @@index([userId, status])
+}
+
+/// Refresh token opaco (só o hash SHA-256 é guardado). Um por sessão/dispositivo.
+/// Revogado em: logout, troca de senha, exclusão de conta e rotação.
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// Token de uso único para verificação de e-mail e recuperação de senha.
+/// Só o hash SHA-256 é guardado; o valor cru só existe no link enviado.
+model VerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  purpose   String // "email_verification" | "password_reset"
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// Chave de dedupe anti-inflação (visitas/cliques): hash de
+/// alvo + dia + visitante. Nunca guarda IP cru nem User-Agent.
+model EventDedupe {
+  key       String   @id
+  createdAt DateTime @default(now())
+}
+
+/// Configuração do widget insistente (Fase 4 — P1-1): o "vendedor de café"
+/// do criador — uma xícara simpática, personagem próprio do Cafezinho,
+/// que pede apoio no site do próprio criador. Uma config por criador
+/// (opt-in: `enabled` começa desligado). Frases e URLs são JSON (arrays
+/// de strings) porque o SQLite não tem array nativo — o modelo faz o
+/// parse/serialize (ver WidgetConfigModel). Os limites conservadores
+/// padrão (12s, 2x/visita, 3 dias, 10x no total) são o teto do plano.
+model WidgetConfig {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enabled            Boolean  @default(false)
+  phrases            String   @default("[]")
+  firstDelaySeconds  Int      @default(12)
+  intervalSeconds    Int      @default(45)
+  maxPerVisit        Int      @default(2)
+  remindAfterDays    Int      @default(3)
+  maxTotal           Int      @default(10)
+  format             String   @default("corner") // "corner" | "banner" | "center"
+  showBadge          Boolean  @default(true)
+  showUrls           String   @default("[]")
+  hideUrls           String   @default("[]")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+/// Tier de assinatura mensal (Fase 5 — P1-2): o criador define até 3
+/// tiers (ex.: R$ 5 / R$ 10 / R$ 25 por mês) com nome e benefícios.
+/// "benefits" é JSON (array de strings) porque o SQLite não tem array
+/// nativo — o modelo faz o parse/serialize (ver SubscriptionModel).
+/// Recorrência é recurso Pro (§5.3 do plano).
+model SubscriptionTier {
+  id            String         @id @default(cuid())
+  creatorId     String
+  creator       User           @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  name          String
+  amountCents   Int
+  benefits      String         @default("[]")
+  position      Int            @default(0)
+  active        Boolean        @default(true)
+  subscriptions Subscription[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([creatorId, position])
+}
+
+/// Assinatura mensal — "café todo mês" (Fase 5 — P1-2).
+/// origin "reminder" (modo direto): NÃO há cobrança automática — o
+/// assinante recebe um lembrete mensal por e-mail (mock) com o link Pix
+/// do mês e paga quando quiser. origin "psp_mock": a cobrança é simulada
+/// por um PSP mock (ver services/psp.ts) — nunca cobrança real.
+/// tierName/amountCents são um retrato do tier no momento da assinatura:
+/// se o criador editar/apagar o tier, a assinatura continua valendo.
+/// nextDueAt = próxima data de cobrança/lembrete (a cada 30 dias).
+/// cancelToken é o link de cancelamento em 1 clique do apoiador
+/// (só existe no link enviado a ele — nunca listado publicamente).
+model Subscription {
+  id            String           @id @default(cuid())
+  creatorId     String
+  creator       User             @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  tierId        String?
+  tier          SubscriptionTier? @relation(fields: [tierId], references: [id], onDelete: SetNull)
+  supporterId   String?
+  supporter     Supporter?       @relation(fields: [supporterId], references: [id], onDelete: SetNull)
+  tierName      String
+  amountCents   Int
+  status        String           @default("active") // "active" | "paused" | "cancelled"
+  origin        String // "reminder" | "psp_mock"
+  nextDueAt     DateTime
+  cancelToken   String           @unique
+  cancelledAt   DateTime?
+  supports      Support[]
+  charges       PspCharge[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@index([creatorId, status, createdAt])
+  @@index([supporterId])
+}
+
+/// Cobrança do PSP (Fase 5 — P1-3). Só existe cobrança MOCK nesta fase:
+/// externalId começa com "mock_" e nenhum dinheiro real se move.
+/// O webhook (POST /webhooks/psp) marca a cobrança como "paid" e confirma
+/// o apoio/assinatura correspondente. Uma cobrança real de um PSP de
+/// verdade terá externalId do PSP e o mesmo fluxo (ver docs/PSP.md).
+model PspCharge {
+  id             String        @id @default(cuid())
+  creatorId      String
+  creator        User          @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  externalId     String        @unique
+  amountCents    Int
+  status         String        @default("created") // "created" | "paid" | "failed"
+  kind           String // "subscription" | "support"
+  supportId      String?
+  support        Support?      @relation(fields: [supportId], references: [id], onDelete: SetNull)
+  subscriptionId String?
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  description    String?
+  paidAt         DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([creatorId, status, createdAt])
 }

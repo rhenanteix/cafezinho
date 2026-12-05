@@ -10,7 +10,10 @@
     "db:deploy": "prisma migrate deploy",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "weekly-summary": "tsx src/scripts/sendWeeklySummary.ts",
+    "monthly-reminders": "tsx src/scripts/sendMonthlyReminders.ts",
+    "lint": "oxlint src tests prisma/seed.ts"
   },
   "keywords": [],
   "author": "",
@@ -19,6 +22,7 @@
   "dependencies": {
     "@prisma/client": "^6.19.3",
     "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
@@ -27,17 +31,21 @@
     "jsonwebtoken": "^9.0.3",
     "morgan": "^1.12.1",
     "multer": "^2.5.0",
+    "qrcode": "^1.5.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
+    "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/morgan": "^1.9.10",
     "@types/multer": "^2.3.0",
     "@types/node": "^26.6.6",
+    "@types/qrcode": "^1.5.6",
     "@types/supertest": "^7.2.1",
+    "oxlint": "^1.96.0",
     "prisma": "^6.19.3",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",

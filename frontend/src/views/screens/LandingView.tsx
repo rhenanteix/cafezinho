@@ -1,11 +1,10 @@
 "use client";
 
-import { ArrowRight, BadgeCheck, Heart, Link2, Share2, Sparkles, TrendingUp, Wallet, Zap } from "lucide-react";
-import { AnimatePresence } from "motion/react";
-import { useEffect, useState } from "react";
+import { ArrowRight, BadgeCheck, Link2, Share2, Sparkles, Wallet, Zap } from "lucide-react";
 import type { PublicCreator } from "@/models/entities";
 import { Button } from "../components/Button";
 import { CreatorCard } from "../components/CreatorCard";
+import { LandingDemo } from "../components/LandingDemo";
 import { LogoMark } from "../components/Logo";
 import { PhoneFrame } from "../components/PhoneFrame";
 import { SiteFooter } from "../components/SiteFooter";
@@ -24,55 +23,25 @@ const demo: PublicCreator = {
     { id: "2", label: "Café com pão de queijo (R$ 10,00)", url: "#", amountCents: 1000 },
     { id: "3", label: "Valor livre", url: "#", amountCents: null },
   ],
+  pix: { key: "123e4567-e12b-12d1-a456-426655440000", keyType: "random", name: "Marina Lopes", city: "São Paulo" },
+  showSupports: true,
+  theme: "uva",
+  coverUrl: null,
+  layout: "card",
+  coffeeOfDayCents: 500,
+  pixVerified: false,
+  category: "ilustracao",
 };
-
-const supporters = [
-  { name: "Ana", amount: "R$ 5,00", note: "Amei a tirinha de hoje!" },
-  { name: "Lucas", amount: "R$ 10,00", note: "Café com pão de queijo ☕" },
-  { name: "Bia", amount: "R$ 15,00", note: "Continua assim!" },
-  { name: "Rafa", amount: "R$ 5,00", note: "Me salvou a segunda-feira" },
-];
 
 const banks = ["Nubank", "Mercado Pago", "PagBank", "Inter", "PicPay", "C6 Bank", "Itaú", "Bradesco", "Santander", "Caixa"];
 
 const steps = [
-  { icon: Link2, title: "Gere seu link no banco", text: "Crie um link de cobrança ou PIX no app do seu banco. Leva 1 minuto." },
-  { icon: Sparkles, title: "Monte sua página", text: "Cole os links, escreva uma bio e escolha seu endereço. Você vê tudo ao vivo." },
-  { icon: Share2, title: "Compartilhe", text: "Coloque o link na bio, no vídeo ou no README e receba apoio do seu público." },
+  { icon: Link2, title: "Cadastre sua chave Pix", text: "Informe sua chave Pix (CPF, e-mail, telefone ou aleatória). A página gera o QR Code sozinha." },
+  { icon: Sparkles, title: "Monte sua página", text: "Escreva uma bio, crie sua primeira meta e escolha seu endereço. Você vê tudo ao vivo." },
+  { icon: Share2, title: "Compartilhe e receba", text: "Coloque o link na bio, no vídeo ou no README. O Pix cai direto na sua conta — sem taxa da plataforma." },
 ];
 
 const headline = ["Seu", "público", "quer", "te", "apoiar."];
-
-function SupportToast() {
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setI((v) => (v + 1) % supporters.length), 2800);
-    return () => clearInterval(t);
-  }, []);
-  const s = supporters[i];
-  return (
-    <div className="absolute -left-4 top-28 z-20 w-64 sm:-left-20">
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={i}
-          initial={{ opacity: 0, x: -24, scale: 0.9 }}
-          animate={{ opacity: 1, x: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -16, scale: 0.95 }}
-          transition={{ duration: 0.5, ease }}
-          className="flex items-center gap-3 rounded-2xl bg-white/90 p-3 shadow-lift ring-1 ring-black/5 backdrop-blur"
-        >
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-zest-300 text-lg">☕</span>
-          <div className="min-w-0 text-xs">
-            <p className="font-bold text-espresso">
-              {s.name} te pagou <span className="text-brand-600">{s.amount}</span>
-            </p>
-            <p className="truncate text-mocha">{s.note}</p>
-          </div>
-        </motion.div>
-      </AnimatePresence>
-    </div>
-  );
-}
 
 export function LandingView() {
   return (
@@ -139,15 +108,8 @@ export function LandingView() {
                 </Button>
               </motion.div>
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.1 }} className="mt-8 flex items-center gap-3 text-sm text-mocha">
-                <div className="flex -space-x-2">
-                  {["from-brand-400 to-fuchsia-500", "from-zest-400 to-emerald-500", "from-sky-400 to-brand-500", "from-fuchsia-400 to-rose-500"].map((g, i) => (
-                    <span key={g} className={`grid size-8 place-items-center rounded-full bg-gradient-to-br ${g} text-xs font-bold text-white ring-2 ring-cream`}>
-                      {"MLBR"[i]}
-                    </span>
-                  ))}
-                </div>
                 <span>
-                  Criadores recebendo apoio <strong className="text-espresso">todo dia</strong>
+                  Sem taxa sobre os seus apoios — <strong className="text-espresso">o dinheiro é seu, direto na sua conta</strong>.
                 </span>
               </motion.div>
             </div>
@@ -163,26 +125,6 @@ export function LandingView() {
                   <CreatorCard creator={demo} preview />
                 </PhoneFrame>
               </div>
-              <SupportToast />
-              <motion.div
-                initial={{ opacity: 0, scale: 0.6 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ type: "spring", delay: 1.2, bounce: 0.5 }}
-                className="absolute -right-2 bottom-20 flex items-center gap-2 rounded-2xl bg-espresso px-4 py-3 text-white shadow-lift sm:-right-10"
-              >
-                <TrendingUp className="size-5 text-zest-400" />
-                <div className="text-xs">
-                  <p className="font-bold">+38 apoios</p>
-                  <p className="text-white/60">neste mês</p>
-                </div>
-              </motion.div>
-              <motion.span
-                animate={{ y: [0, -10, 0], rotate: [0, 8, 0] }}
-                transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
-                className="absolute -top-4 right-6 grid size-12 place-items-center rounded-2xl bg-white shadow-lift ring-1 ring-black/5"
-              >
-                <Heart className="size-6 fill-fuchsia-500 text-fuchsia-500" />
-              </motion.span>
             </motion.div>
           </div>
         </section>
@@ -227,6 +169,8 @@ export function LandingView() {
           </div>
         </section>
 
+        <LandingDemo />
+
         <section className="mx-auto max-w-6xl px-5 pb-24">
           <div className="grid gap-5 md:grid-cols-3">
             <Reveal className="md:col-span-2">
@@ -234,7 +178,7 @@ export function LandingView() {
                 <div className="animate-blob absolute -right-20 -top-20 size-72 rounded-full bg-brand-500/40 blur-3xl" />
                 <Wallet className="relative size-8 text-zest-400" />
                 <h3 className="relative mt-5 max-w-md text-3xl font-extrabold tracking-tight">Dinheiro direto na sua conta. A gente não fica com nada.</h3>
-                <p className="relative mt-3 max-w-md text-white/70">Seu apoiador paga no seu banco, pelo seu link. Sem intermediário, sem saque, sem taxa.</p>
+                <p className="relative mt-3 max-w-md text-white/70">Seu apoiador paga no seu banco, pelo seu QR Code. Sem intermediário, sem saque, sem taxa.</p>
                 <div className="relative mt-8 flex items-end gap-2">
                   <span className="text-5xl font-extrabold text-zest-400">
                     <CountUp value={0} />%
@@ -253,31 +197,63 @@ export function LandingView() {
             <Reveal delay={0.1}>
               <div className="h-full rounded-[32px] bg-white p-8 shadow-soft ring-1 ring-black/5">
                 <BadgeCheck className="size-8 text-brand-600" />
-                <h3 className="mt-5 text-2xl font-extrabold tracking-tight">Simples e gratuito</h3>
-                <p className="mt-2 text-sm text-mocha">Sem mensalidade, sem plano. Edite quando quiser.</p>
+                <h3 className="mt-5 text-2xl font-extrabold tracking-tight">Grátis para começar</h3>
+                <p className="mt-2 text-sm text-mocha">
+                  Plano gratuito para sempre, sem taxa sobre os apoios. O Pro (R$ 19/mês) libera metas ilimitadas, widget, café todo mês,
+                  analytics completo, temas e resumo semanal.
+                </p>
               </div>
             </Reveal>
             <Reveal delay={0.2} className="md:col-span-2">
               <div className="flex h-full flex-col justify-between gap-6 rounded-[32px] bg-brand-gradient animate-gradient p-8 text-white sm:flex-row sm:items-center sm:p-10">
                 <div>
-                  <TrendingUp className="size-8 text-zest-300" />
+                  <Sparkles className="size-8 text-zest-300" />
                   <h3 className="mt-5 text-2xl font-extrabold tracking-tight">Acompanhe cada apoio</h3>
-                  <p className="mt-2 max-w-sm text-sm text-white/80">Veja visitas e cliques de cada botão no seu painel.</p>
-                </div>
-                <div className="flex gap-3">
-                  {[
-                    { n: 1284, l: "visitas" },
-                    { n: 312, l: "cliques" },
-                  ].map((s) => (
-                    <div key={s.l} className="rounded-2xl bg-white/15 px-5 py-4 backdrop-blur">
-                      <CountUp value={s.n} className="text-3xl font-extrabold tabular-nums" />
-                      <p className="text-xs text-white/70">{s.l}</p>
-                    </div>
-                  ))}
+                  <p className="mt-2 max-w-sm text-sm text-white/80">
+                    Veja visitas, cliques e cada café confirmado no seu painel — crie metas com barra de progresso, receba mensagens dos
+                    apoiadores e agradeça com um clique.
+                  </p>
                 </div>
               </div>
             </Reveal>
           </div>
+        </section>
+
+        <section className="px-5 pb-24">
+          <Reveal>
+            <div className="mx-auto max-w-4xl text-center">
+              <h2 className="text-4xl font-extrabold tracking-tight sm:text-5xl">
+                Grátis para começar. <span className="text-gradient">Pro quando crescer.</span>
+              </h2>
+              <p className="mx-auto mt-4 max-w-xl text-mocha">
+                A plataforma nunca taxa o seu café — a receita vem do Pro, não do apoio. O upgrade é uma simulação por enquanto: nenhuma
+                cobrança real acontece até o PSP entrar.
+              </p>
+              <div className="mt-8 grid gap-4 text-left sm:grid-cols-2">
+                <div className="rounded-[32px] bg-white p-8 shadow-soft ring-1 ring-black/5">
+                  <h3 className="text-xl font-extrabold">Free — R$ 0</h3>
+                  <p className="mt-1 text-sm text-mocha">Para sempre, sem taxa sobre os apoios.</p>
+                  <ul className="mt-4 space-y-2 text-sm">
+                    <li>✓ Página, 3 botões e Pix direto</li>
+                    <li>✓ 1 meta ativa com barra de progresso</li>
+                    <li>✓ Feed de apoios e mural de mensagens</li>
+                    <li>✓ Analytics básico (7 dias)</li>
+                  </ul>
+                </div>
+                <div className="rounded-[32px] bg-brand-gradient animate-gradient p-8 text-white shadow-glow">
+                  <h3 className="text-xl font-extrabold">Pro — R$ 19/mês</h3>
+                  <p className="mt-1 text-sm text-white/80">Para quem vive do público.</p>
+                  <ul className="mt-4 space-y-2 text-sm">
+                    <li>✓ Metas ilimitadas</li>
+                    <li>✓ Widget insistente no seu site</li>
+                    <li>✓ Café todo mês (recorrência)</li>
+                    <li>✓ Analytics completo (90 dias) + CSV</li>
+                    <li>✓ Temas, capa e resumo semanal</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </Reveal>
         </section>
 
         <section className="px-5 pb-24">

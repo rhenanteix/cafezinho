@@ -1,15 +1,30 @@
 import type { Request, Response } from "express";
 import { UserModel } from "../models/UserModel";
 import { PaymentLinkModel } from "../models/PaymentLinkModel";
+import { EventDedupeModel } from "../models/EventDedupeModel";
+import { EventModel } from "../models/EventModel";
 import { CreatorView } from "../views/CreatorView";
 import { AppError } from "../utils/AppError";
+import { parseAttribution } from "../utils/attribution";
+import { visitorFingerprint } from "../utils/crypto";
 import { slugSchema } from "../validators/creatorValidators";
 
 export const CreatorController = {
+  /** Lista pública de criadores (só slug + atualização): alimenta o sitemap. */
+  async listCreators(_req: Request, res: Response) {
+    const users = await UserModel.listPublicSlugs();
+    res.json(users);
+  },
+
   async show(req: Request<{ slug: string }>, res: Response) {
     const user = await UserModel.findBySlug(req.params.slug.toLowerCase());
     if (!user) throw new AppError("Página não encontrada", 404);
-    if (req.query.preview !== "1") await UserModel.incrementViews(user.id);
+    // Anti-inflação: conta a visita só 1x por visitante por dia.
+    // Pré-via do painel (?preview=1) nunca conta.
+    if (req.query.preview !== "1") {
+      const first = await EventDedupeModel.tryRecord(visitorFingerprint(`view:${user.id}`, req));
+      if (first) await EventModel.record({ type: "view", creatorId: user.id, attribution: parseAttribution(req) });
+    }
     res.json(CreatorView.public(user));
   },
 
@@ -17,7 +32,8 @@ export const CreatorController = {
     const user = await UserModel.findBySlug(req.params.slug.toLowerCase());
     const link = user && (await PaymentLinkModel.findForUser(req.params.linkId, user.id));
     if (!link) throw new AppError("Link não encontrado", 404);
-    await PaymentLinkModel.registerClick(link.id);
+    const first = await EventDedupeModel.tryRecord(visitorFingerprint(`click:${link.id}`, req));
+    if (first) await EventModel.record({ type: "click", creatorId: user.id, paymentLinkId: link.id, attribution: parseAttribution(req) });
     res.json({ url: link.url });
   },
 

@@ -1,5 +1,6 @@
-import type { PaymentLink, PaymentLinkDraft, ProfileForm, PublicCreator, SocialKey } from "./entities";
+import type { PaymentLink, PaymentLinkDraft, PixConfig, ProfileForm, PublicCreator, SocialKey } from "./entities";
 import { SOCIAL_KEYS } from "./entities";
+import { detectPixKeyType, isValidPixKey, type PixKeyType } from "./pix";
 
 export const AMOUNT_PRESETS: (number | null)[] = [500, 1000, 1500, null];
 
@@ -52,7 +53,40 @@ export function toPayload(form: ProfileForm) {
     paymentLinks: form.paymentLinks
       .filter((l) => l.url.trim())
       .map(({ url, label, amountCents }) => ({ url: url.trim(), label: label.trim(), amountCents })),
+    pixKey: form.pixKey.trim() || null,
+    pixKeyType: (form.pixKeyType || null) as PixKeyType | null,
+    pixName: form.pixName.trim() || null,
+    pixCity: form.pixCity.trim() || null,
+    showSupports: form.showSupports,
+    weeklySummary: form.weeklySummary,
+    theme: form.theme,
+    coverUrl: form.coverUrl,
+    layout: form.layout,
+    coffeeOfDayCents: form.coffeeOfDayCents,
+    pixVerified: form.pixVerified,
+    category: form.category,
+    discoverable: form.discoverable,
   };
+}
+
+/** Validação do Pix no formulário (espelha a do backend). */
+export function validatePix(form: ProfileForm): Record<string, string> {
+  const errors: Record<string, string> = {};
+  const key = form.pixKey.trim();
+  if (!key) return errors;
+  const type = (form.pixKeyType || detectPixKeyType(key)) as PixKeyType | null;
+  if (!type) errors.pixKey = "Não reconhecemos essa chave Pix. Confira o valor digitado.";
+  else if (!isValidPixKey(key, type)) errors.pixKey = "Chave Pix inválida para esse tipo.";
+  if (form.pixName.trim().length < 2) errors.pixName = "Informe o nome de quem recebe o Pix";
+  if (form.pixCity.trim().length < 2) errors.pixCity = "Informe a cidade de quem recebe o Pix";
+  return errors;
+}
+
+export function pixFromForm(form: ProfileForm): PixConfig | null {
+  if (!form.pixKey.trim() || !form.pixName.trim() || !form.pixCity.trim()) return null;
+  const type = (form.pixKeyType || detectPixKeyType(form.pixKey.trim())) as PixKeyType | null;
+  if (!type) return null;
+  return { key: form.pixKey.trim(), keyType: type, name: form.pixName.trim(), city: form.pixCity.trim() };
 }
 
 export function formToPreview(form: ProfileForm): PublicCreator {
@@ -67,6 +101,14 @@ export function formToPreview(form: ProfileForm): PublicCreator {
     avatarUrl: form.avatarUrl,
     socials,
     paymentLinks: form.paymentLinks.map((l) => ({ id: l.key, label: l.label, url: l.url, amountCents: l.amountCents })),
+    pix: pixFromForm(form),
+    showSupports: form.showSupports,
+    theme: form.theme,
+    coverUrl: form.coverUrl,
+    layout: form.layout,
+    coffeeOfDayCents: form.coffeeOfDayCents,
+    pixVerified: form.pixVerified,
+    category: form.category,
   };
 }
 
@@ -77,7 +119,7 @@ export function slugify(value: string) {
     .toLowerCase()
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/-+/g, "-")
-    .replace(/^-/, "")
+    .replace(/^-|-$/g, "")
     .slice(0, 30);
 }
 
